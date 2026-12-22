@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyEnglish — Карточки</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f8f5;color:#202539;font:16px Arial,sans-serif}
+header{background:white;border-bottom:1px solid #e7e7e4}
+main,nav{width:min(1010px,92%);margin:auto}
+nav,.row,.brand,button,.actions{display:flex;align-items:center;gap:10px}
+nav,.row{justify-content:space-between}
+nav{height:80px}
+.brand{font-size:24px;font-weight:800;letter-spacing:-1px}
+button{cursor:pointer;background:none;color:inherit;border:0;font:inherit;font-weight:600;padding:0;justify-content:center;transition:.18s}
+button:hover{transform:translateY(-2px);filter:brightness(.95)}
+button:focus-visible{outline:3px solid #5047e3;outline-offset:4px}
+svg{flex:none;width:22px;height:22px}
+.brand svg{width:41px;height:41px}
+#fav{font-size:15px;padding:10px 14px;border:1px solid #dedfe5;border-radius:14px}
+#fav span{background:#efeff6;padding:3px 7px;border-radius:7px;font-size:13px}
+h1{margin:44px 0 24px;font-size:clamp(30px,4vw,40px);letter-spacing:-1.5px}
+.decks{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.deck{position:relative;text-align:left;justify-content:start;padding:28px;height:192px;border-radius:25px;background:#dee6ff;border:2px solid transparent}
+.deck:nth-child(2){background:#ffe5cd}
+.deck[aria-pressed=true]{border-color:#5361e8}
+.deck:nth-child(2)[aria-pressed=true]{border-color:#db7534}
+.deck strong{display:block;font-size:clamp(21px,2.5vw,28px);line-height:1.1;letter-spacing:-.9px;margin-bottom:15px}
+small{font-size:14px;display:inline-block;background:#ffffffa6;border-radius:20px;padding:7px 12px}
+.art{width:43%;height:92%;position:absolute;right:3%;top:4%}
+.deck[aria-pressed=true]:after{content:'✓';background:#5361e8;position:absolute;right:14px;top:14px;color:white;border-radius:50%;width:24px;text-align:center;line-height:24px}
+.deck:nth-child(2):after{background:#db7534}
+h2{font-size:25px;letter-spacing:-.7px;margin:0}
+.toolbar{margin:36px 0 18px}
+#shuffle,#slow{font-size:14px;color:#5c6175}
+article{background:white;border:1px solid #e5e5e4;border-radius:26px;padding:24px 30px;box-shadow:0 5px 14px #29294406}
+.tag{font-weight:600;color:#61677c;font-size:14px}
+#save{color:#676f86}
+#save[aria-pressed=true],#fav[aria-pressed=true]{color:#5158df}
+[aria-pressed=true] .bookmark{fill:currentColor}
+.content{display:grid;grid-template-columns:43% 57%;align-items:center;min-height:194px;padding:24px 0}
+.term{padding:0 18px;overflow-wrap:anywhere}
+.word{display:flex;align-items:center;gap:16px;font-size:clamp(34px,4.6vw,56px);font-weight:bold;letter-spacing:-2px}
+.sound{border-radius:50%;background:#eeefff;color:#515ade;width:44px;height:44px;flex:none}
+.sound.playing{background:#515ade;color:white}
+.ipa{margin-top:6px;font-size:18px;color:#767b91}
+.ru{font-size:22px;margin-top:15px}
+.example{padding:12px 0 12px 42px;border-left:1px solid #e5e5ed}
+label{font-size:12px;letter-spacing:1.6px;font-weight:bold;color:#757b90}
+p{font-size:22px;line-height:1.4;margin:14px 0 6px}
+b{color:#515ade}
+.translation{color:#666c80;line-height:1.45;font-size:17px}
+.example button{display:inline-flex;width:32px;height:32px;vertical-align:middle;margin-left:8px}
+.example svg{width:18px}
+.actions{justify-content:center;gap:24px}
+.arrow{background:#535be0;color:white;width:54px;height:46px;border-radius:15px}
+.arrow:first-child{background:#f2f3f8;color:#34394e}
+#counter{font-size:15px;font-weight:bold;min-width:65px;text-align:center}
+footer{display:flex;justify-content:space-between;margin:20px 0 36px;font-size:14px}
+a{color:#676e82}
+.forms{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.forms button{width:auto;height:auto;font-size:15px;background:#f3f3fa;padding:8px;border-radius:8px;gap:5px}
+.forms button.playing{background:#515ade}.forms svg{width:16px}
+#notice{text-align:center;color:#984426;margin:10px}
+@media(max-width:850px){.deck{padding:16px}.art{width:38%;right:1%}.example{padding-left:24px}.term{padding-left:0}}
+@media(max-width:680px){
+nav{height:66px}.brand{font-size:19px;gap:5px}.brand svg{width:32px}#fav{font-size:13px;gap:5px;padding:7px}
+h1{margin:26px 0 16px}.decks{gap:10px}.deck{height:190px;align-items:flex-start;padding:13px;border-radius:18px}.deck strong{font-size:clamp(16px,4.5vw,22px);margin-bottom:6px}.art{width:72%;height:50%;top:auto;bottom:2%;right:14%}.deck[aria-pressed=true]:after{top:auto;bottom:9px;right:9px;font-size:12px;width:19px;line-height:19px}small{font-size:12px;padding:4px 8px}.toolbar{margin:24px 0 12px}h2{font-size:21px}article{padding:18px}.content{display:block;padding:12px 0 22px}.example{border:0;border-top:1px solid #eee;margin-top:18px;padding:16px 0 0}.ru{font-size:19px;margin-top:8px}p{font-size:18px;margin-top:8px}.translation{font-size:15px}.word{font-size:38px}footer{gap:10px;flex-wrap:wrap}}
+</style>
+<header><nav><div class="brand"><svg viewBox="0 0 44 44"><rect x="4" y="6" width="28" height="33" rx="7" fill="#ffad63" transform="rotate(-14 18 22)"/><g transform="rotate(9 25 22)"><rect x="11" y="4" width="30" height="35" rx="8" fill="#565fe6" stroke="white" stroke-width="2"/><path d="M19 16h14m-14 6h10m-10 6h6" stroke="white" stroke-width="3" stroke-linecap="round"/></g></svg>MyEnglish</div><button id="fav"></button></nav></header>
+<main>
+<h1>Что будем учить?</h1>
+<div class="decks">
+<button class="deck"><div><strong>Слова</strong><small></small></div>
+<svg class="art" viewBox="0 0 220 180" aria-hidden="true">
+<g stroke="#252946" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<g transform="rotate(-18 90 94)"><rect x="48" y="40" width="89" height="116" rx="12" fill="#28304e"/><rect x="46" y="35" width="89" height="116" rx="12" fill="#8596ff"/><path d="M59 50h32M59 58h16" stroke="white"/></g>
+<g transform="rotate(13 132 91)"><rect x="88" y="35" width="94" height="120" rx="12" fill="#252946"/><rect x="85" y="30" width="94" height="120" rx="12" fill="#fffdf6"/><text x="97" y="105" font-size="56" letter-spacing="-4" fill="#5867e8" stroke="none" font-weight="bold">Aa</text><path d="M106 120h51" stroke="#ff995e" stroke-width="5"/></g>
+<path fill="#ffca52" d="M43 13q1 18 17 20-16 2-17 19-3-17-17-19 14-3 17-20Z"/><path d="M189 39l9-11m-3 21 14-3M27 118l-12 7m17 4-6 12" fill="none"/></g></svg></button>
+<button class="deck"><div><strong>Неправильные<br>глаголы</strong><small></small></div>
+<svg class="art" viewBox="0 0 220 180" aria-hidden="true">
+<g stroke="#29283b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<path d="M21 80h37M9 94h30m-9 15h18M155 31l8-13m4 23 15-8" fill="none"/>
+<g transform="rotate(14 116 100)">
+<path d="M52 61Q55 50 66 55q26 21 39 3l4-14q6-8 15 2l36 36q8 6 26 8 25 3 20 31H47Z" fill="#ff8852"/>
+<path d="M48 105q23-2 31-30l18 6-14 29m66-9q11-19 27-13" fill="#ffc461"/>
+<path d="M44 106q96 11 159-2 8-2 6 13-3 18-50 19H49q-9-1-5-30Z" fill="#fffaf1"/>
+<path d="M44 124q137 9 163-7" fill="none"/>
+<path d="M125 55l-15 12m26 0-15 12m27 0-15 12" stroke-width="9"/><path d="M125 55l-15 12m26 0-15 12m27 0-15 12" stroke="white" stroke-width="4"/>
+</g><path d="M62 127q2 17 17 19-15 2-17 18-3-16-17-18 14-3 17-19Z" fill="#ffcc4e"/></g></svg></button>
+</div>
+<div class="row toolbar"><h2>Карточки</h2><button id="shuffle"></button></div>
+<article aria-live="polite"></article>
+<div id="notice" role="status"></div>
+<footer><button id="slow">Скорость речи ×1</button><a id="source" target="_blank" rel="noopener"></a></footer>
+</main>
+<script>
+const words=`journey|ˈdʒɜːni|путешествие|The journey takes three hours.|Путешествие занимает три часа.
+friend|frend|друг|My friend lives in London.|Мой друг живёт в Лондоне.
+morning|ˈmɔːnɪŋ|утро|I run every morning.|Я бегаю каждое утро.
+weather|ˈweðə|погода|The weather is lovely today.|Сегодня прекрасная погода.
+quiet|ˈkwaɪət|тихий|We live on a quiet street.|Мы живём на тихой улице.
+busy|ˈbɪzi|занятый|Are you busy today?|Ты сегодня занят?
+happy|ˈhæpi|счастливый|I feel happy here.|Здесь я чувствую себя счастливым.
+ready|ˈredi|готовый|Dinner is ready.|Ужин готов.
+window|ˈwɪndəʊ|окно|Please open the window.|Открой окно, пожалуйста.
+kitchen|ˈkɪtʃɪn|кухня|Dad is in the kitchen.|Папа на кухне.
+bread|bred|хлеб|We need some bread.|Нам нужен хлеб.
+water|ˈwɔːtə|вода|Can I have some water?|Можно мне воды?
+garden|ˈɡɑːdən|сад|The garden is full of roses.|В саду много роз.
+street|striːt|улица|Please cross the street here.|Пожалуйста, переходи улицу здесь.
+train|treɪn|поезд|Our train leaves at six.|Наш поезд отправляется в шесть.
+ticket|ˈtɪkɪt|билет|I need a ticket to York.|Мне нужен билет до Йорка.
+early|ˈɜːli|рано|We arrived early.|Мы приехали рано.
+often|ˈɒfən|часто|I often walk to work.|Я часто хожу на работу пешком.
+always|ˈɔːlweɪz|всегда|She always smiles.|Она всегда улыбается.
+together|təˈɡeðə|вместе|Let's cook together.|Давай готовить вместе.
+learn|lɜːn|изучать|I want to learn English.|Я хочу изучать английский.
+help|help|помогать|Can you help me?|Можешь мне помочь?
+wait|weɪt|ждать|Please wait here.|Подожди здесь, пожалуйста.
+enjoy|ɪnˈdʒɔɪ|получать удовольствие|I enjoy reading.|Мне нравится читать.`
+const verbs=`go|went|gone|идти, ехать|We went to the beach.|Мы поехали на пляж.
+be|was/were|been|быть|They were at home.|Они были дома.
+have|had|had|иметь|I had a bike.|У меня был велосипед.
+do|did|done|делать|I've done my homework.|Я сделал домашнее задание.
+make|made|made|создавать, делать|She made a cake.|Она приготовила торт.
+get|got|got|получать|I got your message.|Я получил твоё сообщение.
+take|took|taken|брать|He took my pen.|Он взял мою ручку.
+come|came|come|приходить|We came home late.|Мы пришли домой поздно.
+see|saw|seen|видеть|I've seen this film.|Я видел этот фильм.
+know|knew|known|знать|She knew the answer.|Она знала ответ.
+give|gave|given|давать|He gave me a map.|Он дал мне карту.
+find|found|found|находить|I found my keys.|Я нашёл ключи.
+think|thought|thought|думать|I thought about you.|Я думал о тебе.
+say|said|said|сказать|She said hello.|Она поздоровалась.
+tell|told|told|рассказывать|Dad told us a story.|Папа рассказал нам историю.
+eat|ate|eaten|есть|Have you eaten yet?|Ты уже поел?
+buy|bought|bought|покупать|We bought a house.|Мы купили дом.
+bring|brought|brought|приносить|I brought some fruit.|Я принёс фрукты.
+begin|began|begun|начинать|The lesson has begun.|Урок начался.
+break|broke|broken|ломать|I've broken my phone.|Я сломал телефон.
+choose|chose|chosen|выбирать|We chose the blue one.|Мы выбрали синий.
+drive|drove|driven|водить машину|She drove to work.|Она поехала на работу на машине.
+feel|felt|felt|чувствовать|I felt tired.|Я чувствовал усталость.
+hear|heard|heard|слышать|We heard a noise.|Мы услышали шум.
+leave|left|left|уходить|He left early.|Он ушёл рано.
+lose|lost|lost|терять|I've lost my ticket.|Я потерял билет.
+meet|met|met|встречать|I met Tom at the station.|Я встретил Тома на вокзале.
+run|ran|run|бежать|We ran to school.|Мы побежали в школу.
+speak|spoke|spoken|говорить|She spoke English.|Она говорила по-английски.
+write|wrote|written|писать|He has written a book.|Он написал книгу.`
+
+const $=s=>document.querySelector(s)
+const decks=[words,verbs].map((data,d)=>data.split('\n').map(line=>{
+ const [en,x,y,...rest]=line.split('|')
+ const [ru,example,tr]=d?rest:[y,...rest]
+ return {en,ru,example,tr,forms:d?[en,x,y]:null,ipa:x}
+}))
+const paths={
+ bookmark:'M6 3h12v18l-6-4-6 4Z',
+ sound:'M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6M19 5q7 7 0 14',
+ left:'M20 12H4m7-7-7 7 7 7',right:'M4 12h16m-7-7 7 7-7 7',
+ shuffle:'M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2q3 0 5-4m4-6q2-2 5-2h2m-3-3 3 3-3 3'
+}
+const icon=k=>`<svg aria-hidden="true" class="${k}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`.replace('class="sound"','class="speaker"')
+function audioButton(text,caption=''){
+ return `<button class="sound" data-say="${text}" aria-label="Прослушать ${text}">${caption}${icon('sound')}</button>`
+}
+let saved=new Set(),mode=0,list=decks[0].slice(),i=0,rate=1
+try{saved=new Set(JSON.parse(localStorage.myEnglish||'[]'))}catch{}
+const menus=[...document.querySelectorAll('.deck'),$('#fav')]
+menus.forEach((btn,n)=>{
+ if(n<2)btn.querySelector('small').textContent=decks[n].length+(n?' карточек':' карточки')
+ btn.onclick=()=>{
+ mode=n
+ list=n===2?decks.flat().filter(c=>saved.has(c.en)):decks[n].slice()
+ i=0
+ render()
+ }
+})
+$('#shuffle').innerHTML=icon('shuffle')+'Перемешать'
+$('#shuffle').onclick=()=>{
+ const current=list[i]
+ for(let j=list.length-1;j>0;j--){
+ const k=Math.floor(Math.random()*(j+1))
+ ;[list[j],list[k]]=[list[k],list[j]]
+ }
+ if(list[0]===current)[list[0],list[1]]=[list[1],list[0]]
+ i=0;render()
+}
+function move(delta){
+ if(list.length){i=(i+delta+list.length)%list.length;render()}
+}
+document.onkeydown=e=>{
+ if(e.key==='ArrowRight')move(1)
+ if(e.key==='ArrowLeft')move(-1)
+}
+function render(){
+ window.speechSynthesis?.cancel()
+ $('#notice').textContent=''
+ $('#fav').innerHTML=icon('bookmark')+'Избранное <span>'+saved.size+'</span>'
+ menus.forEach((btn,n)=>btn.setAttribute('aria-pressed',mode===n))
+ $('#shuffle').disabled=list.length<2
+ const article=$('article'),source=$('#source')
+ source.hidden=!list.length
+ if(!list.length){
+ article.innerHTML='<p>В избранном пока пусто</p>Нажми на закладку в углу карточки, чтобы сохранить её.'
+ return
+ }
+ const {en,forms,ipa,ru,example,tr}=list[i]
+ source.href=forms?'https://learnenglish.britishcouncil.org/grammar/english-grammar-reference/irregular-verbs':'https://dictionary.cambridge.org/dictionary/english/'+en
+ source.textContent=forms?'Таблица British Council':'Словарь Cambridge'
+ const marked=example.replace(new RegExp('\\b('+ (forms||[en]).join('|').replaceAll('/','|') +')\\b','i'),'<b>$1</b>')
+ article.innerHTML=`<div class="row tag">${forms?'Неправильный глагол':'Слово'}<button id="save" aria-label="В избранное" aria-pressed="${saved.has(en)}">${icon('bookmark')}</button></div>
+ <div class="content"><div class="term"><div class="word" lang="en">${en}${audioButton(en)}</div>
+ ${forms?`<div class="forms">${forms.map((v,j)=>audioButton(v.replace('/',' or '),'V'+(j+1)+' '+v)).join('')}</div>`:`<div class="ipa">/${ipa}/</div>`}
+ <div class="ru">${ru}</div></div>
+ <div class="example"><label>ПРИМЕР</label><p lang="en">${marked}${audioButton(example)}</p><div class="translation">${tr}</div></div></div>
+ <div class="actions"><button class="arrow" aria-label="Назад">${icon('left')}</button><span id="counter">${i+1} / ${list.length}</span><button class="arrow" aria-label="Дальше">${icon('right')}</button></div>`
+ document.querySelectorAll('.arrow').forEach((btn,j)=>{
+ btn.disabled=list.length<2
+ btn.onclick=()=>{move(j?1:-1);document.querySelectorAll('.arrow')[j].focus({preventScroll:true})}
+ })
+ $('#save').onclick=()=>{
+ if(saved.has(en)){
+ saved.delete(en)
+ if(mode===2){list.splice(i,1);if(i>=list.length)i=0}
+ }else saved.add(en)
+ render()
+ try{localStorage.myEnglish=JSON.stringify([...saved])}catch{$('#notice').textContent='Избранное доступно только до закрытия страницы.'}
+ }
+}
+$('#slow').onclick=()=>{
+ rate=rate===1?.75:1
+ $('#slow').textContent='Скорость речи ×'+rate.toLocaleString('ru')
+}
+$('article').onclick=e=>{
+ const btn=e.target.closest('[data-say]')
+ if(!btn)return
+ const synth=window.speechSynthesis
+ const fail=()=>{$('#notice').textContent='Озвучка недоступна. Проверь, установлен ли английский голос на устройстве.'}
+ if(!synth||!window.SpeechSynthesisUtterance)return fail()
+ synth.cancel()
+ $('#notice').textContent=''
+ const u=new SpeechSynthesisUtterance(btn.dataset.say)
+ u.lang='en-GB';u.rate=rate
+ const voices=synth.getVoices()
+ const voice=voices.find(v=>v.lang==='en-GB')||voices.find(v=>v.lang.startsWith('en'))
+ if(voice)u.voice=voice
+ u.onstart=()=>btn.classList.add('playing')
+ u.onend=()=>btn.classList.remove('playing')
+ u.onerror=e=>{u.onend();if(!['canceled','interrupted'].includes(e.error))fail()}
+ synth.speak(u)
+}
+render()
+</script>
+</html>
