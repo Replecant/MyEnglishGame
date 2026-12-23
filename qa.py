@@ -175,6 +175,109 @@ with sync_playwright() as pw:
     t.set_default_timeout(3000)
     t.on('pageerror',lambda e:errors.append(str(e)))
     return t
+ # Reading comprehension has an independent bank, history and error category.
+ t=page(False)
+ t.goto(root)
+ t.click('#readButton')
+ t.click('[data-readlevel=b2]')
+ t.click('[data-readkind=irony]')
+ expect(t.locator('.reading .tag')).to_contain_text('Ирония')
+ assert t.evaluate("""()=>{
+ const q=readBank.find(x=>x.kind==='irony'&&x.story.text===$('.readText').textContent)
+ if(!q||!$('#readReview').hidden||$('.readText mark'))return false
+ ;[...trainer.querySelectorAll('.choices button')].find(b=>b.textContent!==q.answer).click()
+ return !!$('.readText mark')&&$('#readReview').textContent.includes(q.story.tr)&&!mistakeRows('grammar',false).length
+ }""")
+ t.click('#readPicker summary')
+ t.locator('#readPicker button').first.click()
+ assert t.input_value('#cardForm [name=front]')
+ t.click('#cancelCard')
+ t.click('#readAdd')
+ t.click('#cardForm .primary')
+ expect(t.locator('#readAdd')).to_be_disabled()
+ t.reload()
+ assert t.evaluate("readHistory.length===1&&decks[0].length===1&&mistakeRows('reading',false).length===1")
+ t.goto(root+'#mistakes/reading')
+ t.click('#practiceErrors')
+ t.evaluate("""()=>{
+ const q=readBank[readHistory[0]]
+ ;[...trainer.querySelectorAll('.choices button')].find(b=>b.textContent===q.answer).click()
+ $('#next').click()
+ }""")
+ expect(t.locator('#returnErrors')).to_be_visible()
+ assert t.evaluate("""()=>{
+ const saved=currentProgress()
+ validateProgress(saved)
+ for(const level of readLevels){
+  readHistory=[]
+  for(let i=0;i<10;i++)readHistory.push(...readingQueue(level,'mix').map(q=>q.n))
+  if(new Set(readHistory).size!==100)throw Error(level+' repeat')
+ }
+ readHistory=saved.reading
+ if(!mistakeRows('reading',true).length||saved.reading.length!==1)return false
+ const old={...saved}
+ delete old.reading
+ validateProgress(old)
+ replaceProgress(saved)
+ return readBank.length===600&&new Set(passages.map(s=>s.text)).size===120&&readLevels.every(l=>{
+  if(readingPool(l,'mix').length!==100)return false
+  for(const kind of Object.keys(readKinds)){
+   if(!readingPool(l,kind).length&&kind==='irony'&&['a1','a2','b1'].includes(l))continue
+   const batch=readingQueue(l,kind)
+   if(batch.length!==10||new Set(batch.map(q=>q.i)).size!==10)return false
+  }
+  return true
+ })
+ }""")
+ t.set_viewport_size(dict(width=320,height=730))
+ assert t.evaluate("""()=>{
+ for(const q of readBank){
+  const s=q.story
+  if(!s.who||!s.whoRu||!s.reaction||!s.text.includes(s.reaction)||!s.text.includes(s.clue))throw Error(q.n+' evidence')
+  if(!s.text.toLowerCase().includes(s.word.toLowerCase())||!s.why||!s.clue||!s.tr||s.text.length>400||s.tr.length>400)throw Error(q.n+' passage')
+  const group=passages.slice(q.i-q.i%5,q.i-q.i%5+5)
+  if(new Set(group.map(x=>x.answers[q.kind])).size!==5)throw Error(q.n+' alternatives')
+  readingRound([q])
+  const opts=[...trainer.querySelectorAll('.choices button')]
+  if(q.kind==='mood'&&(!$('.reading .prompt').textContent.includes(s.who)||!$('.readHint').textContent.includes(s.whoRu)))throw Error(q.n+' target')
+  if(opts.length!==4||opts.some(b=>!b.textContent||b.textContent==='undefined'))throw Error(q.n+' choices')
+  opts.find(b=>b.textContent===q.answer).click()
+  if(q.kind==='vocab'&&$('.readText b')?.textContent.toLowerCase()!==s.word.toLowerCase())throw Error(q.n+' highlight')
+  if(!$('.choices .correct')||$('.readText mark').textContent!==(q.kind==='mood'?s.reaction:s.clue)||!$('#readReview').textContent.includes(s.tr)||document.documentElement.scrollWidth>innerWidth)throw Error(q.n+' answer')
+ }
+ validateProgress(currentProgress())
+ return readHistory.length===600
+ }""")
+ # Each prompt can draw any three of four alternatives. Force the omitted one
+ # to rotate and select every available distractor, including the fourth.
+ assert t.evaluate("""()=>{
+ const choose=readChoices
+ let wrong=0
+ try{
+  for(const q of readBank){
+   const set=passages.slice(q.i-q.i%5,q.i-q.i%5+5).filter(s=>s!==q.story)
+   for(let i=0;i<4;i++){
+    const other=set[i]
+    readChoices=()=>[other,q.story,set[(i+1)%4],set[(i+2)%4]]
+    readingRound([q])
+    const btn=$('.reading .choices button')
+    if(btn.textContent!==other.answers[q.kind]||btn.textContent===q.answer)throw Error(q.n+' alternate')
+    btn.click()
+    const key=JSON.stringify(['reading',q.story.level,q.n])
+    if(!btn.classList.contains('incorrect')||$('.choices .correct').textContent!==q.answer||
+       !$('#readReview').textContent.includes(q.story.why)||$('#readReview').textContent.includes('undefined')||
+       !resolveMistake(key)||mistakeBook.get(key)?.typed!==btn.textContent)throw Error(q.n+' feedback')
+    wrong++
+   }
+  }
+ }finally{readChoices=choose}
+ validateProgress(currentProgress())
+ return wrong
+ }""")==2400
+ print('All 2400 possible reading distractors OK')
+ assert not errors,errors
+ t.close()
+ print('Reading: 600 tasks, cards, errors, history, 6 levels OK')
  t=page(False)
  t.goto(root+'#training')
  t.click('#trainArticles')
@@ -779,18 +882,165 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
  assert not errors,errors
  print('Sentence training OK')
  t.close()
+ # Mixed verbs, per-pair grading, saved mistakes and repeat attempts.
+ t=page(False)
+ t.set_viewport_size({'width':320,'height':720})
+ t.goto(root+'#verbs-3')
+ assert t.evaluate("""()=>{
+ const check=(ok,msg)=>{if(!ok)throw Error(msg)}
+ const all=decks[1]
+ function match(wrong=false){
+  const left=[...document.querySelectorAll('#pairVerbs button')]
+  const right=[...document.querySelectorAll('#pairForms button')]
+  const cards=left.map(b=>all.find(c=>c.en===b.lastChild.textContent))
+  check($('#checkPairs').disabled,'empty')
+  cards.forEach((c,i)=>{
+   left[i].click()
+   const target=wrong&&i<2?cards[1-i]:c
+   right.find(b=>b.lastChild.textContent===target.forms.slice(1).join(' · ')).click()
+  })
+  check(!$('#checkPairs').disabled&&document.body.scrollWidth<=innerWidth,'layout')
+  $('#checkPairs').click()
+  check($('#feedback').children.length===cards.length,'feedback')
+  $('#next').click()
+ }
+ match(true);match()
+ check($('.prompt').textContent==='Верно 8 из 10','grade')
+ check(mistakeRows('words',false).length===2,'mistakes')
+ validateProgress(currentProgress())
+ $('#retry').click();match()
+ check($('.prompt').textContent==='Верно 2 из 2','retry')
+ check(mistakeRows('words',true).length===2,'fixed')
+ for(let k=0;k<10;k++){
+  const q=wordBatch(VERB_MIX)
+  check(new Set(q.map(c=>c.en)).size===10,'distinct')
+  check([0,1,2,3].every((n,i)=>q.filter(c=>c.exercise===n).length===[3,2,2,3][i]),'distribution')
+  startRound(VERB_MIX,q)
+  for(let i=0;i<10;i++){
+   const c=q[i]
+   if(c.exercise===3){match();i+=2;continue}
+   if(c.exercise===0){
+    const g=gap(c)
+    ;[...document.querySelectorAll('.choices button')].find(b=>b.textContent===g.answer).click()
+   }else{
+    trainer.querySelectorAll('input').forEach((el,j)=>el.value=c.exercise===1?c.forms[j+1]:c.ru)
+    $('#trainer form button').click()
+   }
+   $('#next').click()
+  }
+  check($('.prompt').textContent==='Верно 10 из 10','mix')
+ }
+ check(!daily.done,'daily')
+ validateProgress(currentProgress())
+ return true
+ }""")
+ t.goto(root+'#mistakes/words')
+ t.reload()
+ t.click('#fixed')
+ t.locator('.mistakeRow button').first.click()
+ expect(t.locator('#pairVerbs button')).to_have_count(1)
+ expect(t.locator('#pairForms button')).to_have_count(3)
+ t.close()
+ assert not errors,errors
+ print('Verb pairs, mixed practice and retry OK')
+ # Free mixed practice is limited to marked lessons and never completes the daily task.
+ t=page(False)
+ t.goto(root+'#training')
+ t.click('#trainMixed')
+ expect(t.locator('#goTopics')).to_be_visible()
+ t.click('#goTopics')
+ t.click('#levelA1')
+ t.locator('.lesson').first.click()
+ t.click('#topicMark')
+ t.goto(root+'#mixed')
+ expect(t.locator('.quiz .tag')).to_contain_text('1 / 10')
+ assert t.evaluate("""()=>{
+ const single=quizQueue('mixed')
+ if(new Set(single.map(q=>q.n)).size!==10||single.some(q=>!learnedTopics.has(q.id)))return false
+ for(const [id] of lessons){
+  learnedTopics.clear();learnedTopics.add(id)
+  const {batch}=sentenceBatch('order','mixed','en')
+  if(!batch.length||batch.some(s=>s.id!==id))return false
+ }
+ learnedTopics.clear()
+ for(const level of Object.keys(levelNames)){
+  lessons.filter(([id])=>levelOf(id)===level).slice(0,2).forEach(([id])=>learnedTopics.add(id))
+ }
+ for(const batch of [quizQueue('mixed'),sentenceBatch('order','mixed','en').batch]){
+  if(batch.length!==10||new Set(batch.map(q=>q.id)).size!==10||batch.some(q=>!learnedTopics.has(q.id)))return false
+ }
+ autosave(grammarKey,JSON.stringify([...learnedTopics]))
+ return true
+ }""")
+ t.reload()
+ t.wait_for_selector('.choices button')
+ assert t.evaluate("""()=>{
+ for(let i=0;i<10;i++){
+  $('.choices button').click()
+  $('#next').click()
+ }
+ validateProgress(currentProgress())
+ return !grammarDay&&!!$('#again')
+ }""")
+ t.click('#again')
+ t.click('#back')
+ for mode in ('order','ru','en'):
+  t.click('#trainOrder' if mode=='order' else '#trainTranslate')
+  t.select_option('#sentenceLevel','mixed')
+  if mode!='order':t.select_option('#sentenceDirection',mode)
+  t.click('#sentenceSetup button')
+  expect(t.locator('.sentence .tag')).to_contain_text('1 / 10')
+  assert t.evaluate("""()=>{
+   for(let i=0;i<10;i++){$('#revealSentence').click();$('#next').click()}
+   validateProgress(currentProgress())
+   return !grammarDay&&!!$('#retry')
+  }""")
+  t.click('#retry')
+  t.click('#back')
+  expect(t.locator('#sentenceLevel')).to_have_value('mixed')
+  t.click('#back')
+ t.close()
+ assert not errors,errors
+ print('Mixed practice, studied topics and daily isolation OK')
+ # Embedded preview allows scripts but blocks forms and persistent storage.
+ preview=page(False)
+ preview.set_content(f'<iframe sandbox="allow-scripts" width="340" height="700" src="{root}#training"></iframe>')
+ frame=preview.frame_locator('iframe')
+ for mode in ('order','en','ru'):
+  frame.locator('#trainOrder' if mode=='order' else '#trainTranslate').click()
+  for level in ('a1','a2','b1','b2','c1','c2'):
+   frame.locator('#sentenceLevel').select_option(level)
+   if mode!='order':frame.locator('#sentenceDirection').select_option(mode)
+   frame.locator('#sentenceSetup button').click()
+   expect(frame.locator('.sentence .tag')).to_contain_text(level.upper())
+   if mode=='order':
+    pieces=frame.locator('#pieces button')
+    for _ in range(pieces.count()):pieces.first.click()
+   else:
+    expect(frame.locator('#written')).to_have_attribute('lang',mode)
+    frame.locator('#written').fill('test')
+   frame.locator('#verifySentence').click()
+   expect(frame.locator('#feedback')).to_be_visible()
+   frame.locator('#next').click()
+   expect(frame.locator('.sentence .tag')).to_contain_text('2 / 10')
+   frame.locator('#back').click()
+   expect(frame.locator('#sentenceLevel')).to_have_value(level)
+  frame.locator('#back').click()
+ preview.close()
+ assert not errors,errors
+ print('Sandbox preview: all 18 sentence settings OK')
  t=page()
  t.goto(root)
  t.click('#trainingButton')
  for deck,selector in enumerate(['#trainPopular','#trainVerbs']):
   t.click(selector)
   expect(t.locator(f'[data-deck="{deck}"]')).to_have_attribute('aria-pressed','true')
-  expect(t.locator('[data-kind]')).to_have_count(3 if deck else 1)
-  for kind in ([0,1,2] if deck else [2]):
+  expect(t.locator('[data-kind]')).to_have_count(5 if deck else 1)
+  for kind in ([0,1,2,3,4] if deck else [2]):
    t.click(f'[data-kind="{kind}"]')
-   expect(t.locator('#trainer .tag')).to_contain_text('1 / 10')
+   expect(t.locator('#trainer .tag')).to_contain_text('/ 10')
    t.click('#back')
-   expect(t.locator('[data-kind]')).to_have_count(3 if deck else 1)
+   expect(t.locator('[data-kind]')).to_have_count(5 if deck else 1)
   t.click('#back')
  t.click('#trainTenses')
  expect(t.locator('#startTenses')).to_be_disabled()
@@ -856,8 +1106,8 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
  t=page()
  t.goto(root)
  check_language(t.evaluate("quizBank"),t.evaluate("courseUnits"))
- # Reference forms checked against British Council, English Grammar Reference.
- table='''be was/were been|begin began begun|break broke broken|bring brought brought|buy bought bought|choose chose chosen|come came come|do did done|drive drove driven|eat ate eaten|feel felt felt|find found found|get got got|give gave given|go went gone|have had had|hear heard heard|know knew known|leave left left|lose lost lost|make made made|meet met met|run ran run|say said said|see saw seen|speak spoke spoken|take took taken|tell told told|think thought thought|write wrote written'''
+ # Reference forms for the 100 cards (sources in QA.md).
+ table='''be was/were been|beat beat beaten|become became become|begin began begun|bend bent bent|bet bet bet|bite bit bitten|blow blew blown|break broke broken|bring brought brought|build built built|burn burnt burnt|buy bought bought|catch caught caught|choose chose chosen|come came come|cost cost cost|cut cut cut|deal dealt dealt|dig dug dug|do did done|draw drew drawn|dream dreamt dreamt|drink drank drunk|drive drove driven|eat ate eaten|fall fell fallen|feed fed fed|feel felt felt|fight fought fought|find found found|fly flew flown|forget forgot forgotten|forgive forgave forgiven|freeze froze frozen|get got got|give gave given|go went gone|grow grew grown|hang hung hung|have had had|hear heard heard|hide hid hidden|hit hit hit|hold held held|hurt hurt hurt|keep kept kept|know knew known|lay laid laid|lead led led|leave left left|lend lent lent|let let let|light lit lit|lose lost lost|make made made|meet met met|pay paid paid|put put put|read read read|ride rode ridden|ring rang rung|rise rose risen|run ran run|say said said|see saw seen|seek sought sought|sell sold sold|send sent sent|set set set|shake shook shaken|shoot shot shot|show showed shown|shut shut shut|sing sang sung|sit sat sat|sleep slept slept|smell smelt smelt|speak spoke spoken|spell spelt spelt|spend spent spent|split split split|spread spread spread|stand stood stood|steal stole stolen|stick stuck stuck|swear swore sworn|sweep swept swept|swim swam swum|take took taken|teach taught taught|tear tore torn|tell told told|think thought thought|throw threw thrown|understand understood understood|wake woke woken|wear wore worn|win won won|write wrote written'''
  assert sorted(t.evaluate("decks[1].map(c=>c.forms.join(' '))"))==table.split('|')
  samples=t.evaluate('contexts')
  for verb,rows in samples.items():
@@ -867,7 +1117,7 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
         prefix=phrase.split('~')[0].lower()
         if j>=10:
             aux=re.search(r'\b(has|have)\b',prefix)
-            many=re.search(r'\b(we|they|you|i|friends)\b',prefix)
+            many=re.search(r'\b(we|they|you|i|friends|parents)\b',prefix)
             assert aux and ((aux[0]=='have')==bool(many)),row
         elif verb=='be':
             assert bool(variant)==bool(re.search(r'\b(we|they|you|friends)\b',prefix)),row
@@ -929,13 +1179,30 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
  return 'ok'
 }"""))
  t=page()
+ t.goto(root)
+ t.evaluate('''()=>{
+  refill(decks[1].slice(0,30))
+  localStorage.setItem(historyKey,JSON.stringify(schedule.slice(7)))
+  setStage('go',2)
+ }''')
+ t.reload()
+ assert t.evaluate('''()=>{
+  const old=JSON.parse(localStorage.getItem(historyKey))
+  const backup=currentProgress()
+  validateProgress(backup)
+  return stage('go')===2&&stage('build')===0&&backup.contexts.length===1993&&
+   JSON.stringify(schedule.filter(([v])=>originalVerbs.has(v)))===JSON.stringify(old)&&
+   sentenceRound().every(c=>!originalVerbs.has(c.en))
+ }''')
+ print('30 to 100 verb migration and backup OK')
+ t=page()
  t.goto(root+'#verbs-0')
  print(t.evaluate("""()=>{
  const all=decks[1].flatMap(c=>contexts[c.en].map((_,contextId)=>gap({...c,contextId})))
  const lookup=new Map(all.map(g=>[g.blank,g]))
  const seen=new Set()
- if(lookup.size!==600)throw Error('duplicate')
- for(let r=0;r<60;r++){
+ if(lookup.size!==2000)throw Error('duplicate')
+ for(let r=0;r<200;r++){
  let perfect=0,first
  for(let j=0;j<10;j++){
  const key=$('.prompt').textContent,g=lookup.get(key)
@@ -953,16 +1220,16 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
  $('#retry').click()
  if($('.prompt').textContent!==first)throw Error('retry')
  $('.choices button').click();$('#next').click()
- if(r<59)$('#again').click()
+ if(r<199)$('#again').click()
  }
- if(seen.size!==600) throw Error('600');return seen.size
+ if(seen.size!==2000) throw Error('2000');return seen.size
 }"""))
  t=page()
  t.goto(root)
  print(t.evaluate("""()=>{
  const check=(ok,s)=>{if(!ok)throw Error(s)}
  const cards=decks.flat()
- check(new Set(cards.map(c=>c.en)).size===54,'IDs')
+ check(new Set(cards.map(c=>c.en)).size===124,'IDs')
  for(const c of cards){
   check(accepts(c,2,c.ru,0)&&!accepts(c,2,'?',0)&&!accepts(c,2,'ошибка',0),c.en)
   if(c.forms){
@@ -973,6 +1240,10 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
  for(const s of ['was/were','were / was','WAS, WERE'])check(accepts(decks[1][1],1,s,0),s)
  for(const s of ['was','were','was/was'])check(!accepts(decks[1][1],1,s,0),s)
  for(const s of ['got','gotten','got/gotten'])check(accepts(decks[1][5],1,s,1),s)
+ for(const [en,forms] of Object.entries(alternateForms)){
+  const card=decks[1].find(c=>c.en===en)
+  forms.forEach((v,n)=>{if(v)check(accepts(card,1,v,n),v)})
+ }
  check(lessons.length===160,'lessons')
  for(const [id] of lessons){
   check(quizBank[id].length===50,id)
@@ -983,7 +1254,7 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
  let rounds=0
  for(let j=1;j<=20;j++){
   schedule=[];refill();schedule.splice(0,j)
-  for(let r=0;r<60;r++){
+  for(let r=0;r<200;r++){
    const batch=sentenceRound()
    check(batch.length===10&&new Set(batch.map(c=>c.en)).size===10,'interruption')
    for(const c of batch)schedule.splice(schedule.findIndex(([v,i])=>v===c.en&&i===c.contextId),1)
@@ -1176,7 +1447,7 @@ to be expected|would not|might|for|had seen|not be|overhear|have met|did they re
    const check=(v,msg)=>{if(!v)throw Error(day+' '+msg)}
    check(!reviewStatus().includes('Сегодня'),'rollover')
    check(learnedTopics.size===day-1,'topic persistence')
-   check(learning.size===Math.min(54,(day-1)*3),'word persistence')
+   check(learning.size===Math.min(124,(day-1)*3),'word persistence')
    for(const c of decks.flat().slice((day-1)*3,day*3))record(c.en,0)
    if(day<=160){grammarPage((day-1)*29%160);$('#topicMark').click()}
    function route(path){history.replaceState(null,'','#'+path);navigate()}

@@ -45,6 +45,11 @@ with sync_playwright() as pw:
         expect(t.locator('#cloudBadge')).to_contain_text('Синхронизировано',timeout=8000)
     a=profile()
     a.evaluate("setStage('go',2)")
+    a.goto(root+'#reading/a1/gist')
+    a.click('.reading .choices button')
+    reading=a.evaluate('readHistory')
+    assert len(reading)==1
+    a.goto(root+'#home')
     login(a)
     synced(a)
     assert state['snapshot']['words']=={'go':3}
@@ -52,6 +57,7 @@ with sync_playwright() as pw:
     login(b)
     b.wait_for_function("known('go')",timeout=6000)
     synced(b)
+    assert b.evaluate('readHistory')==reading
     b.context.set_offline(True)
     b.evaluate("setStage('be',1)")
     b.context.set_offline(False)
