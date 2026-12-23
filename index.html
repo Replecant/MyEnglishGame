@@ -825,6 +825,7 @@ function trainingMenu(){
  <h2>Грамматика</h2>
  <button class="exercise" id="trainTenses"><i aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="margin:auto"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></i>
  <div><strong>Времена</strong><span>Настоящее, прошедшее и будущее</span><span>10 случайных заданий · A1–B2</span></div>${icon('right')}</button>
+ <button class="exercise" id="trainArticles"><i aria-hidden="true">the</i><div><strong>Артикли</strong><span>a, an, the или без артикля · 10 заданий из ${articleBank.length}</span></div>${icon('right')}</button>
  <button class="exercise" id="trainWh"><i aria-hidden="true">?</i><div><strong>Вопросительные слова</strong><span>Who, whose, which, how often и другие · 10 диалогов</span></div>${icon('right')}</button>
  <button class="exercise" id="trainOrder"><i aria-hidden="true">1 2 3</i><div><strong>Порядок слов</strong><span>Собери английское предложение из слов</span></div>${icon('right')}</button>
  <button class="exercise" id="trainTranslate"><i aria-hidden="true">А↔A</i><div><strong>Перевод предложений</strong><span>Напиши перевод на английском или русском</span></div>${icon('right')}</button>
@@ -834,6 +835,7 @@ function trainingMenu(){
  <button class="exercise" id="trainVerbs"><i aria-hidden="true">V₂</i>
  <div><strong>${titles[1]}</strong><span>Форма в предложении, ввод форм и перевод</span></div>${icon('right')}</button>`
  $('#trainMistakes').onclick=()=>location.hash='mistakes/'+(!wordCount&&grammarCount?'grammar':'words')
+ $('#trainArticles').onclick=()=>location.hash='articles'
  $('#trainWh').onclick=()=>location.hash='question-words'
  $('#trainOrder').onclick=()=>location.hash='order'
  $('#trainTranslate').onclick=()=>location.hash='translate'
@@ -3827,16 +3829,234 @@ let grammarDay=''
 try{grammarDay=localStorage.getItem(grammarPracticeKey)||''}catch{}
 const studied=()=>lessons.filter(([id])=>learnedTopics.has(id))
 // Independent cycles keep daily practice from skipping questions in a topic.
+// Standalone practice. Append new prompts at the end to preserve saved question numbers.
+const articleOptions=['a','an','the','—']
+const articleBank=[]
+function articleSet(answer,rule,lines){
+ const others=articleOptions.filter(x=>x!==answer)
+ for(const phrase of lines.trim().split('\n')){
+  const word=phrase.split('~ ')[1].match(/^[\w-]+/)[0]
+  const why=rule.replace('{word}',word)
+   .replace('{letter}',{I:'I /aɪ/',M:'M /em/',S:'S /es/'}[word[0]])
+   .replace('{country}',word==='United'&&phrase.includes('Kingdom')?
+    'В названии the United Kingdom есть нарицательное существительное kingdom («королевство»). С этим названием употребляется the.':
+    'Это название страны имеет форму множественного числа. С такими названиями обычно употребляют the.')
+   .replace('{fixed}',word==='only'?'Only здесь значит «единственный». Перед only в этом сочетании нужен the.':
+    'В значении «тот же самый» перед существительным употребляем сочетание the same.')
+  const notes=others.map(x=>{
+   if(answer==='a'&&x==='an')return 'An ставят перед гласным звуком. В начале '+word+' слышен согласный.'
+   if(answer==='an'&&x==='a')return 'A ставят перед согласным звуком. В начале '+word+' слышен гласный.'
+   if(x==='—')return 'Пропустить артикль здесь нельзя. '+why
+   if(answer==='the')return 'Артикль '+x+' не подходит. '+why
+   if(answer==='—')return why
+   return 'В этом сочетании нужен неопределённый артикль. '+why
+  })
+  const solution=phrase.replace('~',answer==='—'?'':answer).replace(/ +/g,' ')
+  articleBank.push([phrase,[answer,...others],why,{notes,solution,instruction:'Выбери наиболее естественный вариант по данному контексту.'}])
+ }
+}
+articleSet('a','Называем профессию одного человека. Перед согласным звуком нужна форма a.',`
+My aunt works as ~ flight attendant.
+Ben wants to become ~ firefighter when he grows up.
+Is your cousin ~ professional dancer?
+Before he retired, my grandfather was ~ bus driver.
+Lina trained as ~ veterinary nurse in Bristol.
+`)
+articleSet('a','Подойдёт один из нескольких возможных вариантов. Первое слово после пропуска начинается с согласного звука, поэтому выбираем a.',`
+Could you lend me ~ pencil? Any colour will do.
+We need ~ volunteer for a quick experiment. Who wants to try?
+I need ~ cardboard box, but any size will do.
+We’ve never been to York. Can you recommend ~ good hotel there?
+Please pick ~ number between one and ten at random.
+`)
+articleSet('a','Первый звук — согласный /j/, как в начале yes. Хотя слово начинается с гласной буквы, нужен артикль a.',`
+She hopes to study at ~ university somewhere in England.
+Can you suggest ~ useful app for learning Italian?
+We each had to name ~ European capital of our choice.
+Can you think of ~ unique name for our new band?
+Draw ~ unicorn with a purple tail.
+`)
+articleSet('a','В начале one слышен согласный /w/. Поэтому перед определением с one ставим a.',`
+Could I have ~ one-way ticket to Bath, please?
+A volunteer found ~ one-eyed kitten outside the rescue centre.
+Write ~ one-sentence summary in your own words.
+I would love to live in ~ one-storey house someday.
+Can you suggest ~ one-day trip from London?
+`)
+articleSet('a','Здесь a означает «в» или «за» в сочетаниях со значением частоты, скорости или оплаты. Например, twice a day — «дважды в день».',`
+I go swimming three times ~ week.
+This printer produces sixty pages ~ minute.
+We pay nine hundred pounds ~ month in rent.
+The twins call their grandmother twice ~ day.
+The journal comes out four times ~ year.
+`)
+articleSet('a','В восклицании с what перед исчисляемым существительным в единственном числе нужен неопределённый артикль. Прилагательное начинается с согласного звука, поэтому ставим a.',`
+What ~ lovely surprise!
+What ~ strange thing to say!
+What ~ brilliant idea!
+What ~ beautiful evening!
+What ~ terrible day we’ve had!
+`)
+articleSet('an','Называем профессию одного человека. Следующее слово начинается с гласного звука, поэтому выбираем an.',`
+My sister works as ~ architect.
+Amir is training to be ~ electrician.
+As a child, I dreamed of becoming ~ astronaut.
+Did you know that Zoe is ~ opera singer?
+After graduation, Liam found work as ~ accountant.
+`)
+articleSet('an','Речь об одном из возможных вариантов. Следующее слово начинается с гласного звука, поэтому выбираем an.',`
+Please choose ~ odd number between ten and twenty.
+Could you give me ~ example of a regular verb?
+We need ~ extra chair. Any chair will do.
+The coast road is closed. Can you suggest ~ alternative route? Any other way will do.
+Draw ~ animal of your choice in the box.
+`)
+articleSet('an','В начале hour, honest и honour буква h не произносится. Первым слышен гласный звук, поэтому нужен an.',`
+The journey takes about ~ hour and a half.
+Could someone give me ~ honest opinion of my first draft?
+It was ~ honour to meet your grandmother.
+Our train was delayed by exactly ~ hour.
+Would you describe yourself as ~ honest person?
+`)
+articleSet('an','Первую букву произносим как {letter}. В её названии первым слышен гласный звук, поэтому нужен an.',`
+My neighbour works as ~ IT consultant.
+Jules wants to study for ~ MBA abroad.
+Have you ever had ~ MRI scan?
+Each participant received ~ SMS containing a personal code.
+Choose ~ MP3 file from your music library. Any song will do.
+`)
+articleSet('an','После what здесь стоит исчисляемое существительное в единственном числе с прилагательным. Прилагательное начинается с гласного звука, поэтому нужен an.',`
+What ~ amazing view!
+What ~ unusual colour for a kitchen!
+What ~ exciting match that was!
+What ~ awful mistake I made!
+What ~ incredible story you’ve just told us!
+`)
+articleSet('an','Числительные eight, eleven, eighty и eighteen начинаются с гласного звука. Перед такими сочетаниями нужен an.',`
+Each new member gets ~ eight-week trial.
+Can you write ~ eleven-word sentence?
+Each team must submit ~ eighty-page report on a topic of its choice.
+The organisers gave each runner ~ eight-digit code.
+Would you let ~ eighteen-year-old drive your car?
+`)
+articleSet('the','Слово {word} уже встречалось в первом предложении. Речь идёт о том же самом, поэтому ставим the.',`
+I bought a lamp yesterday. Today I returned ~ lamp to the shop.
+A dog and a cat ran past us. The cat was black and ~ dog was white.
+We rented a boat for the day. By noon, ~ boat was full of water.
+I left a key and a coin on the desk. Now ~ key is missing, but the coin is still there.
+She ordered a bowl of soup and a salad. She ate ~ salad first and saved the soup for later.
+`)
+articleSet('the','Перед существительным с прилагательным в превосходной степени здесь ставим the. Выделяем один объект из всей группы.',`
+Which is ~ longest river in France?
+Mia is ~ youngest of my three sisters.
+Of all the questions on the exam, which was ~ most difficult one?
+We climbed to ~ highest point on the island.
+Who is ~ fastest runner in your class?
+`)
+articleSet('the','Речь об одном определённом месте в последовательности. Перед порядковым числительным здесь нужен the.',`
+January is ~ first month of the year.
+What is ~ third letter of the English alphabet?
+Mars is ~ fourth planet from the Sun.
+February is ~ second month of the year.
+December is ~ twelfth month of the year.
+`)
+articleSet('the','С названиями рек, морей, океанов и горных цепей обычно употребляют the.',`
+London stands on ~ Thames.
+Our ship crossed ~ Atlantic Ocean in six days.
+The Rhine flows into ~ North Sea.
+They went hiking in ~ Alps last summer.
+Budapest stands on ~ Danube.
+`)
+articleSet('the','{country}',`
+Amsterdam is the capital of ~ Netherlands.
+Wales is part of ~ United Kingdom.
+Manila is the capital of ~ Philippines.
+Seattle is in ~ United States.
+Abu Dhabi is the capital of ~ United Arab Emirates.
+`)
+articleSet('the','{fixed}',`
+This is ~ only key that opens the safe.
+Both boys were born on ~ same day.
+I was ~ only passenger on the bus.
+Do these two words mean ~ same thing?
+We live on ~ same street as our teacher.
+`)
+articleSet('—','Говорим о целой категории, без указания на конкретную группу. В таком значении существительное во множественном числе употребляется без артикля.',`
+In general, ~ cats sleep longer than humans.
+In general, ~ elephants live longer than horses.
+Like all mammals, ~ whales breathe air.
+Generally speaking, ~ bicycles cost less than cars.
+Unlike most mammals, ~ bats can fly.
+`)
+articleSet('—','Здесь речь о веществе или понятии в целом. Перед неисчисляемым существительным в таком значении артикль не ставят.',`
+All living things need ~ water to survive.
+Humans need ~ oxygen to survive.
+Money cannot buy ~ happiness.
+When water freezes, it turns into ~ ice.
+Most plants need ~ sunlight to grow.
+`)
+articleSet('—','Язык или учебный предмет назван без уточнения. В таком случае артикль обычно не нужен.',`
+Does anyone here speak ~ Portuguese?
+I would like to learn ~ Japanese one day.
+She teaches ~ mathematics at a secondary school.
+My favourite school subject is ~ chemistry.
+How do you say “thank you” in ~ Italian?
+`)
+articleSet('—','Названия большинства городов и континентов, а также названия с Mount и Lake обычно употребляются без артикля.',`
+Have you ever been to ~ Lisbon?
+We flew from Rome to ~ Tokyo.
+Kenya is in ~ Africa.
+How high is ~ Mount Everest?
+The village lies on the shore of ~ Lake Geneva.
+`)
+articleSet('—','После by способ передвижения обычно называют без артикля. Сравни by train и on the train.',`
+Do you usually travel to work by ~ bus?
+I prefer to cross the Channel by ~ ferry.
+We sent the goods by ~ rail.
+It is quicker to get there by ~ bike than on foot.
+Most visitors reach the island by ~ plane.
+`)
+articleSet('—','После play название вида спорта или игры обычно употребляется без артикля.',`
+Can you teach me to play ~ chess?
+We play ~ tennis every Saturday.
+My cousins often play ~ football after school.
+How many people do you need to play ~ volleyball?
+Would you like to play ~ badminton with us?
+`)
+function articleQueue(){
+ const key='lesson/articles'
+ const seen=quizHistory.get(key)||[]
+ const items=articleBank.map((question,n)=>({question,n,key,id:'articles'}))
+ const fresh=items.filter(item=>!seen.includes(item.n))
+ if(!fresh.length)return drawArticles(items,seen.slice(-10))
+ if(fresh.length>=10)return drawArticles(fresh)
+ // Finish a partially viewed cycle before starting another.
+ return [...mixed(fresh),...mixed(seen.slice(0,30)).slice(0,10-fresh.length).map(n=>({question:articleBank[n],n,key,id:'articles'}))]
+}
+function drawArticles(pool,recent=[]){
+ const buckets=articleOptions.map(option=>mixed(pool.filter(item=>item.question[1][0]===option)))
+ const round=[]
+ while(round.length<10){
+  const largest=Math.max(...buckets.map(b=>b.length))
+  const bucket=mixed(buckets.filter(b=>b.length===largest))[0]
+  const unused=item=>!recent.includes(item.n)
+  const pick=bucket.find(item=>unused(item)&&!round.some(q=>q.question[2]===item.question[2]))||bucket.find(unused)||bucket[0]
+  round.push(pick)
+  bucket.splice(bucket.indexOf(pick),1)
+ }
+ return mixed(round)
+}
+const practiceBank=id=>id==='articles'?articleBank:quizBank[id]
 const quizHistoryKey='myEnglish.a1.rotation.v1'
 const quizHistory=new Map()
 try{
  const stored=JSON.parse(localStorage.getItem(quizHistoryKey)||'{}')
- for(const id of Object.keys(quizBank)){
-  for(const prefix of ['lesson','daily','tenses']){
+ for(const id of [...Object.keys(quizBank),'articles']){
+  for(const prefix of id==='articles'?['lesson']:['lesson','daily','tenses']){
    const key=prefix+'/'+id
    const history=stored[key]
-   if(Array.isArray(history)&&history.length<=quizBank[id].length&&new Set(history).size===history.length&&
-      history.every(n=>Number.isInteger(n)&&n>=0&&n<quizBank[id].length))quizHistory.set(key,history)
+   if(Array.isArray(history)&&history.length<=practiceBank(id).length&&new Set(history).size===history.length&&
+      history.every(n=>Number.isInteger(n)&&n>=0&&n<practiceBank(id).length))quizHistory.set(key,history)
   }
  }
 }catch{}
@@ -4108,6 +4328,7 @@ function whQueue(){
  return mixed(queue)
 }
 function quizQueue(topic){
+ if(topic==='articles')return articleQueue()
  if(topic==='question-words')return whQueue()
  if(topic==='tenses')return tenseQueue(selectedTenses)
  const limit=topic?10:reviewSize
@@ -4148,7 +4369,7 @@ function rememberQuiz({key,n,id}){
  if(!key)return
  let seen=quizHistory.get(key)||[]
  if(key.startsWith('tenses/'))seen=seen.filter(index=>index!==n)
- else if(seen.length===quizBank[id].length)seen=[]
+ else if(seen.length===practiceBank(id).length)seen=[]
  if(seen.includes(n))return
  quizHistory.set(key,[...seen,n])
  autosave(quizHistoryKey,JSON.stringify(Object.fromEntries(quizHistory)))
@@ -4227,7 +4448,7 @@ function attachReport(item,title,buttons){
   $('#flagForm').onsubmit=e=>{
    e.preventDefault()
    const keep=!chosen&&old?.prompt===prompt
-   reports.set(key,{id,n,topic:id==='question-words'?title:levelOf(id).toUpperCase()+' · '+title,prompt,instruction,
+   reports.set(key,{id,n,topic:id==='question-words'||id==='articles'?title:levelOf(id).toUpperCase()+' · '+title,prompt,instruction,
     options:Array.from(buttons,b=>b.textContent),chosen:keep?old.chosen:chosen,
     answer:question[1][0],solution:keep?old.solution:solution,why:question[2],
     date:new Date().toISOString(),type:$('#flagType').value,note:$('#flagNote').value.trim()})
@@ -4299,7 +4520,8 @@ function startGrammar(topic,queue=quizQueue(topic),retry=false,onFinish){
  const dailyMode=!topic
  const tenses=topic==='tenses'
  const wh=topic==='question-words'
- const destination=wh?'training':tenses?'tenses':dailyMode?'review':topicRoute(topic)
+ const articles=topic==='articles'
+ const destination=wh||articles?'training':tenses?'tenses':dailyMode?'review':topicRoute(topic)
  if(!queue.length){
   trainer.innerHTML=`<div class="panel"><h2>Выбери первую тему</h2>
    <p class="translation">Открой тему любого уровня и нажми «Отметить тему изученной». В ежедневное повторение попадут только отмеченные темы.</p>
@@ -4313,9 +4535,9 @@ function startGrammar(topic,queue=quizQueue(topic),retry=false,onFinish){
   if(!retry)rememberQuiz(queue[pos])
   const {id,question:[phrase,choices,why,taskInfo]}=queue[pos]
   const answer=choices[0]
-  const title=wh?'Вопросительные слова':lessons.find(l=>l[0]===id)[1]
+  const title=articles?'Артикли':wh?'Вопросительные слова':lessons.find(l=>l[0]===id)[1]
   trainer.innerHTML=`<div class="panel quiz">
-   <div class="row tag"><span>${wh?'Мини-диалог':levelOf(id).toUpperCase()+' · '+(tenses?'Времена':title)}</span><span>${pos+1} / ${queue.length}</span></div>
+   <div class="row tag"><span>${articles?title:wh?'Мини-диалог':levelOf(id).toUpperCase()+' · '+(tenses?'Времена':title)}</span><span>${pos+1} / ${queue.length}</span></div>
    <progress aria-label="Выполнено" max="${queue.length}" value="${pos}"></progress>
    <div class="translation">${taskInfo?.instruction||'Выбери подходящий вариант.'}${choices.includes('—')?' Прочерк означает, что артикль не нужен.':''}</div>
    <div class="prompt">${taskInfo?.display||phrase.replace('~','<b>____</b>')}</div>
@@ -4332,7 +4554,7 @@ function startGrammar(topic,queue=quizQueue(topic),retry=false,onFinish){
    if(tenses)trainer.querySelector('.row.tag span').textContent=levelOf(id).toUpperCase()+' · '+queue[pos].name
    const ok=btn.textContent===answer
    trackMistake(['quiz',id,queue[pos].n??quizBank[id].indexOf(queue[pos].question)],ok,btn.textContent)
-   scheduleAnswer('grammar/'+(wh?'questions':id),ok)
+   scheduleAnswer('grammar/'+(wh?'questions':articles?'a-an-the-no-article':id),ok)
    if(!ok)errors.push(queue[pos])
    for(const option of buttons){
     option.disabled=true
@@ -4365,9 +4587,11 @@ function startGrammar(topic,queue=quizQueue(topic),retry=false,onFinish){
    <div class="finish">
    ${errors.length?`<button class="primary" id="retry">Повторить ошибки (${errors.length})</button>`:''}
    <button class="secondary" id="again">Ещё раунд</button>
-   <button class="secondary" id="exitQuiz">${wh?'К тренировкам':tenses?'Выбрать времена':dailyMode?'К повторению':'К теме'}</button></div></div>`
+   ${articles?'<button class="secondary" id="articleRule">Повторить правило</button>':''}
+   <button class="secondary" id="exitQuiz">${wh||articles?'К тренировкам':tenses?'Выбрать времена':dailyMode?'К повторению':'К теме'}</button></div></div>`
   if(errors.length)$('#retry').onclick=()=>startGrammar(topic,mixed(errors),true)
   $('#again').onclick=()=>startGrammar(topic)
+  if(articles)$('#articleRule').onclick=()=>location.hash=topicRoute('a-an-the-no-article')
   $('#exitQuiz').onclick=()=>location.hash=destination
  }
  question()
@@ -5125,7 +5349,8 @@ function navigate(){
  const tenses=location.hash==='#tenses/run'&&selectedTenses.length>0
  const picking=location.hash==='#tenses'||(location.hash==='#tenses/run'&&!tenses)
  const wh=location.hash==='#question-words'
- const quizTopic=wh?'question-words':tenses?'tenses':lessons.find(([id])=>location.hash==='#practice/'+id)?.[0]
+ const articles=location.hash==='#articles'
+ const quizTopic=articles?'articles':wh?'question-words':tenses?'tenses':lessons.find(([id])=>location.hash==='#practice/'+id)?.[0]
  const quizDaily=location.hash==='#review-grammar'
  const quiz=quizDaily||!!quizTopic
  trainer.hidden=!exam&&!mistakesRoute&&!sentence&&!picking&&!trainingHome&&!training&&!review&&!quiz
@@ -5156,10 +5381,10 @@ function navigate(){
   back.innerHTML=icon('left')+(level?'Настройки':'Тренировка')
   back.onclick=()=>location.hash=level?kind:'training'
   $('h1').textContent=sentenceModes[kind]
- }else if(wh){
+ }else if(wh||articles){
   back.innerHTML=icon('left')+'Тренировка'
   back.onclick=()=>location.hash='training'
-  $('h1').textContent='Вопросительные слова'
+  $('h1').textContent=articles?'Артикли':'Вопросительные слова'
  }else if(picking||tenses){
   back.innerHTML=icon('left')+(picking?'Тренировка':'Выбрать времена')
   back.onclick=()=>location.hash=picking?'training':'tenses'
@@ -6206,6 +6431,11 @@ function resolveMistake(key,allCards=decks.flat()){
    run:done=>startRound('review',[item],true,done)}
  }
  if(type==='quiz'){
+  if(id==='articles'){
+   const question=articleBank[n]
+   if(!question)return
+   return {title:'Артикли',answer:question[1][0],run:done=>startGrammar(id,[{id,n,question}],true,done)}
+  }
   const wh=id==='question-words'
   const lesson=lessons.find(l=>l[0]===id)
   if(wh?n>=whGroups.length*5:!lesson||!quizBank[id]?.[n])return
@@ -6362,6 +6592,7 @@ function validateProgress(p){
  }
  for(const [key,a] of Object.entries(p.rotation)){
   const [prefix,id]=key.split('/')
+  if(key==='lesson/articles'){check(rotation(a,articleBank.length));continue}
   check(key===prefix+'/'+id&&['lesson','daily','tenses'].includes(prefix)&&topics.has(id)&&rotation(a,quizBank[id].length))
  }
  for(const [key,a] of Object.entries(p.sentences))check(sentenceKeys.has(key)&&rotation(a,sentenceKeys.get(key)))
@@ -6372,7 +6603,7 @@ function validateProgress(p){
  for(const r of p.reports){
   check(object(r)&&['id','topic','prompt','instruction','note','chosen','type','solution','answer','why','date'].every(k=>typeof r[k]==='string'))
   check(Array.isArray(r.options)&&r.options.every(x=>typeof x==='string'))
-  check(r.id==='question-words'?int(r.n,0,whGroups.length*5-1):topics.has(r.id)&&int(r.n,0,55))
+  check(r.id==='articles'?int(r.n,0,articleBank.length-1):r.id==='question-words'?int(r.n,0,whGroups.length*5-1):topics.has(r.id)&&int(r.n,0,55))
   const key=r.id+'/'+r.n
   check(!reportIds.has(key))
   reportIds.add(key)

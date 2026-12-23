@@ -175,6 +175,113 @@ with sync_playwright() as pw:
     t.set_default_timeout(3000)
     t.on('pageerror',lambda e:errors.append(str(e)))
     return t
+ t=page(False)
+ t.goto(root+'#training')
+ t.click('#trainArticles')
+ expect(t.locator('h1')).to_have_text('Артикли')
+ t.click('#flagQuestion')
+ t.click('#flagForm .primary')
+ t.evaluate("""()=>{
+ const n=quizHistory.get('lesson/articles')[0]
+ const options=[...trainer.querySelectorAll('.choices button')]
+ options.find(b=>b.textContent!==articleBank[n][1][0]).click()
+ validateProgress(currentProgress())
+ }""")
+ t.reload()
+ assert t.evaluate("""()=>{
+ const seen=quizHistory.get('lesson/articles')
+ if(seen.length!==2||seen[0]===seen[1]||reports.size!==1||mistakeBook.size!==1)return false
+ const key=[...mistakeBook.keys()][0]
+ resolveMistake(key).run(()=>{})
+ const pick=answer=>[...trainer.querySelectorAll('.choices button')].find(b=>b.textContent===answer).click()
+ pick(articleBank[seen[0]][1][0])
+ if(!mistakeBook.get(key).fixed||$('.quiz .tag span').textContent!=='Артикли')return false
+ if(articleBank.length!==120||new Set(articleBank.map(q=>q[0])).size!==120)return false
+ quizHistory.delete('lesson/articles')
+ const used=new Set()
+ for(let round=0;round<12;round++){
+  const queue=quizQueue('articles')
+  if(queue.length!==10||new Set(queue.map(x=>x.question[1][0])).size!==4)return false
+  startGrammar('articles',queue)
+  for(const {n,question:[text,options,why,task]} of queue){
+   if(used.has(n)||text.split('~').length!==2||new Set(options).size!==4||!why||task.notes.length!==3||task.notes.some(s=>!s))return false
+   if(options[0]!==['a','an','the','—'][Math.floor(n/30)])return false
+   used.add(n)
+   pick(options[0])
+   if(!$('#feedback.correct')||$('.solution').textContent!==task.solution||task.solution.includes('~')||task.solution.includes('  '))return false
+   $('#next').click()
+  }
+ }
+ validateProgress(currentProgress())
+ return used.size===120
+ }""")
+ # Match reviewed English phrases independently of the bank order and scoring code.
+ article_keys={
+  'a':"""flight attendant|firefighter|professional dancer|bus driver|veterinary nurse
+pencil|volunteer|cardboard box|good hotel|number
+university|useful app|European capital|unique name|unicorn
+one-way ticket|one-eyed kitten|one-sentence summary|one-storey house|one-day trip
+week|minute|month|day|year
+lovely surprise|strange thing|brilliant idea|beautiful evening|terrible day""",
+  'an':"""architect|electrician|astronaut|opera singer|accountant
+odd number|example|extra chair|alternative route|animal
+hour and a half|honest opinion|honour|hour.|honest person
+IT consultant|MBA|MRI scan|SMS|MP3 file
+amazing view|unusual colour|exciting match|awful mistake|incredible story
+eight-week trial|eleven-word sentence|eighty-page report|eight-digit code|eighteen-year-old""",
+  'the':"""lamp|dog|boat|key|salad
+longest river|youngest|most difficult one|highest point|fastest runner
+first month|third letter|fourth planet|second month|twelfth month
+Thames|Atlantic Ocean|North Sea|Alps|Danube
+Netherlands|United Kingdom|Philippines|United States|United Arab Emirates
+only key|same day|only passenger|same thing|same street""",
+  '—':"""cats|elephants|whales|bicycles|bats
+water|oxygen|happiness|ice|sunlight
+Portuguese|Japanese|mathematics|chemistry|Italian
+Lisbon|Tokyo|Africa|Mount Everest|Lake Geneva
+bus?|ferry|rail|bike|plane
+chess|tennis|football|volleyball|badminton"""
+ }
+ anchors={anchor:answer for answer,group in article_keys.items() for anchor in group.replace('\n','|').split('|')}
+ expected=[]
+ for prompt,choices,why,task in t.evaluate('articleBank'):
+  before,after=prompt.split(' ~ ')
+  matches=[k for k in anchors if after.startswith(k)]
+  assert len(matches)==1,(prompt,matches)
+  answer=anchors.pop(matches[0])
+  solution=' '.join([before,after] if answer=='—' else [before,answer,after])
+  assert choices[0]==answer and task['solution']==solution,prompt
+  assert all(note and not re.search(r'[{}~]|undefined',note) for note in [why,*task['notes']])
+  expected.append([answer,solution])
+ assert not anchors
+ assert t.evaluate("""expected=>{
+  let checked=0
+  for(const [n,[answer,solution]] of expected.entries()){
+   for(const option of ['a','an','the','—']){
+    startGrammar('articles',[{id:'articles',n,question:articleBank[n]}],true)
+    const btn=[...trainer.querySelectorAll('.choices button')].find(b=>b.textContent===option)
+    btn.click()
+    if(!btn.classList.contains(option===answer?'correct':'incorrect')||$('.solution').textContent!==solution||
+       $('#answerGuide').hidden||document.querySelectorAll('#answerGuide p').length!==4)throw Error(n+' '+option)
+    checked++
+   }
+  }
+  return checked
+ }""",expected)==480
+ print('Article language keys and 480 selections OK')
+ t.evaluate("startGrammar('articles',quizQueue('articles').slice(0,1))")
+ t.click('.quiz .choices button')
+ t.click('#next')
+ t.click('#articleRule')
+ expect(t.locator('h1')).to_have_text('Артикли')
+ expect(t.locator('#grammar')).to_be_visible()
+ t.goto(root+'#articles')
+ expect(t.locator('.quiz .tag')).to_contain_text('1 / 10')
+ t.click('#back')
+ expect(t.locator('#trainArticles')).to_be_visible()
+ assert not errors,errors
+ t.close()
+ print('120 article questions, rotation, reports, mistakes and backup OK')
  # Close the tab without exporting. Open another tab in the same browser profile.
  t=b.new_context().new_page()
  t.goto(root+'#verbs')
